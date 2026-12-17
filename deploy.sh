@@ -4,13 +4,24 @@ cd "$(dirname "$0")"
 repo=pixelkarma/picpop
 fail() { echo "PicPop: $*" >&2; exit 1; }
 
+version=$(cat VERSION)
+[[ $version =~ ^(0|[1-9][0-9]{0,3})[.]([0-9]{1,5})$ ]] || fail "Check the major.minor number in VERSION"
+major=${BASH_REMATCH[1]}
+minor=${BASH_REMATCH[2]}
+code=$((major * 100000 + 10#$minor))
+[[ $# -le 1 ]] || fail "Use one option at a time."
 case "${1:-}" in
+  --bump-only)
+    next=$((10#$minor + 1))
+    (( next < 100000 )) || fail "Increase the major version in VERSION."
+    printf '%s.%0*d\n' "$major" "${#minor}" "$next" > VERSION
+    echo "Updated VERSION to $(cat VERSION)"
+    exit 0 ;;
   --dry-run) preview=true ;;
   "") preview=false ;;
-  *) fail "Usage: ./deploy.sh [--dry-run]" ;;
+  *) fail "Usage: ./deploy.sh [--dry-run|--bump-only]" ;;
 esac
-version=$(awk -F'"' '/^[[:space:]]*versionName = / {print $2}' app/build.gradle.kts)
-[[ $version =~ ^[0-9]+([.][0-9]+)*(-[A-Za-z0-9.-]+)?$ ]] || fail "Check versionName in app/build.gradle.kts"
+(( code > 0 )) || fail "Android version code must be positive."
 tag="v$version"
 asset="build/PicPop-$version.apk"
 commit=$(git rev-parse HEAD)
@@ -32,7 +43,7 @@ esac
 command -v gh >/dev/null || fail "Install GitHub CLI and run gh auth login."
 gh auth status --active --hostname github.com >/dev/null || fail "Run gh auth login."
 remote_tag=$(git ls-remote origin "refs/tags/$tag")
-[[ -z $remote_tag ]] || fail "$tag exists. Increase versionName and versionCode for the next release."
+[[ -z $remote_tag ]] || fail "$tag exists. Run ./deploy.sh --bump-only and commit VERSION for the next release."
 
 if [[ -z ${JAVA_HOME:-} && -d /opt/homebrew/opt/openjdk@17 ]]; then
   export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
@@ -70,7 +81,7 @@ mkdir -p build
 "$tools/apksigner" sign --ks "$store" --ks-key-alias picpop --ks-pass "file:$pass" --out "$asset" "$unsigned"
 "$tools/apksigner" verify "$asset"
 badging=$("$tools/aapt" dump badging "$asset")
-[[ $badging == *"name='com.pixelkarma.picpop'"* && $badging == *"versionName='$version'"* && $badging != *application-debuggable* ]] || fail "Unexpected APK identity or debug build."
+[[ $badging == *"name='com.pixelkarma.picpop'"* && $badging == *"versionName='$version'"* && $badging == *"versionCode='$code'"* && $badging != *application-debuggable* ]] || fail "Unexpected APK identity or debug build."
 check_tree
 git push origin "$commit:refs/heads/main"
 gh release create "$tag" "$asset" --repo "$repo" --target "$commit" --title "PicPop $version" --generate-notes

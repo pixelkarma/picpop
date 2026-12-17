@@ -10,7 +10,9 @@ Use JDK 17 and Android SDK 35 with Build Tools 35.0.0. Run `./gradlew :app:assem
 
 ## Publish a release
 
-Install GitHub CLI and run `gh auth login` once. Set `JAVA_HOME` and `ANDROID_HOME` if needed. Commit your changes on `main`, increasing `versionName` and `versionCode` in `app/build.gradle.kts` for each new version.
+Install GitHub CLI and run `gh auth login` once. Set `JAVA_HOME` and `ANDROID_HOME` if needed. The root `VERSION` file sets the Android version name, version code and GitHub release tag.
+
+Run `./deploy.sh --bump-only` once per new version to increment `VERSION` (for example, `0.31` to `0.32`). Commit it with your changes on `main`.
 
 Run `./deploy.sh --dry-run` to preview the version and destination. Run `./deploy.sh` to test, build, sign, push main and publish the APK with generated notes under a tag such as `v0.29`.
 

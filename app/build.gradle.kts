@@ -4,6 +4,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.1.20"
 }
 
+val picPopVersion = providers.fileContents(rootProject.layout.projectDirectory.file("VERSION")).asText.get().trim()
+require(Regex("""(0|[1-9][0-9]{0,3})[.]([0-9]{1,5})""").matches(picPopVersion)) {
+    "VERSION must contain a major.minor version"
+}
+val picPopCode = picPopVersion.substringBefore('.').toInt() * 100_000 + picPopVersion.substringAfter('.').toInt()
+require(picPopCode > 0) { "Android version code must be positive" }
+
 android {
     namespace = "com.pixelkarma.picpop"
     compileSdk = 35
@@ -11,8 +18,8 @@ android {
         applicationId = "com.pixelkarma.picpop"
         minSdk = 29
         targetSdk = 35
-        versionCode = 31
-        versionName = "0.31"
+        versionCode = picPopCode
+        versionName = picPopVersion
     }
     buildFeatures { compose = true }
     compileOptions {

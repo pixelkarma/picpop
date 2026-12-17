@@ -139,62 +139,13 @@ internal fun LayersPanel(e: Editor, previews: EffectPreviews, close: ()->Unit) {
     }
     val rows=doc.layers.asReversed()
     val list=rememberLazyListState(initialFirstVisibleItemIndex=rows.indexOfFirst { it.id==e.selected }.coerceAtLeast(0))
-    var moving by remember { mutableStateOf<String?>(null) }
-    var center by remember { mutableFloatStateOf(0f) }
-    var destination by remember { mutableIntStateOf(0) }
-
-    fun track() {
-        val visible=list.layoutInfo.visibleItemsInfo
-        val row=visible.minByOrNull { kotlin.math.abs(it.offset+it.size/2f-center) } ?: return
-        destination=row.index
+    val drag=remember { RowDrag() }
+    val reorder=drag.handle(list,rows,{it.id},{!it.locked}) { from,to ->
+        e.commit(doc.moveToRow(rows[from].id,to))
     }
-    LaunchedEffect(moving) {
-        if (moving!=null) {
-            while (isActive) {
-                withFrameNanos { }
-                val info=list.layoutInfo
-                val margin=(info.visibleItemsInfo.firstOrNull()?.size ?: 0)*.8f
-                val delta=when {
-                    center < margin -> center-margin
-                    center > info.viewportEndOffset-margin -> center-info.viewportEndOffset+margin
-                    else -> 0f
-                }
-                if (delta!=0f && list.scrollBy(delta.coerceIn(-margin,margin)*.24f)!=0f) track()
-            }
-        }
-    }
-    // Track the pointer on the list, so the handle can scroll out of composition.
-    val reorder=Modifier.pointerInput(doc,list) {
-        awaitEachGesture {
-            val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
-            if (down.position.x < size.width-48.dp.toPx()) return@awaitEachGesture
-            val entry=list.layoutInfo.visibleItemsInfo.firstOrNull {
-                down.position.y >= it.offset && down.position.y < it.offset+it.size
-            } ?: return@awaitEachGesture
-            val item=rows.getOrNull(entry.index) ?: return@awaitEachGesture
-            if (item.locked || rows.size<2) return@awaitEachGesture
-            down.consume()
-            destination=entry.index
-            center=entry.offset+entry.size/2f
-            val grab=down.position.y-center
-            try {
-                while (true) {
-                    val event=awaitPointerEvent(PointerEventPass.Initial)
-                    val point=event.changes.firstOrNull { it.id==down.id } ?: break
-                    if (point.isConsumed || event.changes.size>1) break
-                    point.consume()
-                    if (!point.pressed) {
-                        if (moving!=null && entry.index!=destination) e.commit(doc.moveToRow(item.id,destination))
-                        break
-                    }
-                    if (moving==null && kotlin.math.abs(point.position.y-down.position.y)<viewConfiguration.touchSlop) continue
-                    moving=item.id
-                    center=(point.position.y-grab).coerceIn(0f,size.height.toFloat())
-                    track()
-                }
-            } finally { moving=null }
-        }
-    }
+    val moving=drag.moving
+    val center=drag.center
+    val destination=drag.destination
     val displayed=remember(doc,moving,destination) {
         moving?.let { doc.moveToRow(it,destination).layers.asReversed() } ?: rows
     }
@@ -664,5 +615,72 @@ fun Properties(e: Editor, item: Layer, effectsOnly: Boolean, openFill:Boolean, p
 private fun BackgroundWell(item:Layer,modifier:Modifier,update:(Layer)->Unit) {
     ColorWell("Background",item.backdrop ?: 0,modifier) { color ->
         update(item.copy(backdrop=color.takeUnless { it==0 }))
+    }
+}
+
+internal class RowDrag {
+    var moving by mutableStateOf<String?>(null)
+        private set
+    var center by mutableFloatStateOf(0f)
+        private set
+    var destination by mutableIntStateOf(0)
+        private set
+
+    @Composable
+    fun <T> handle(list:LazyListState,rows:List<T>,id:(T)->String,allowed:(T)->Boolean,
+                   move:(Int,Int)->Unit):Modifier {
+        val onMove by rememberUpdatedState(move)
+        fun track() {
+            val visible=list.layoutInfo.visibleItemsInfo
+            val row=visible.minByOrNull { kotlin.math.abs(it.offset+it.size/2f-center) } ?: return
+            destination=row.index
+        }
+        LaunchedEffect(moving) {
+            if (moving!=null) {
+                while (isActive) {
+                    withFrameNanos { }
+                    val info=list.layoutInfo
+                    val margin=(info.visibleItemsInfo.firstOrNull()?.size ?: 0)*.8f
+                    val delta=when {
+                        center < margin -> center-margin
+                        center > info.viewportEndOffset-margin -> center-info.viewportEndOffset+margin
+                        else -> 0f
+                    }
+                    if (delta!=0f && list.scrollBy(delta.coerceIn(-margin,margin)*.24f)!=0f) track()
+                }
+            }
+        }
+        // Track the pointer on the list, so the handle can scroll out of composition.
+        return Modifier.pointerInput(rows,list) {
+            awaitEachGesture {
+                val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                if (down.position.x < size.width-48.dp.toPx()) return@awaitEachGesture
+                val entry=list.layoutInfo.visibleItemsInfo.firstOrNull {
+                    down.position.y >= it.offset && down.position.y < it.offset+it.size
+                } ?: return@awaitEachGesture
+                val item=rows.getOrNull(entry.index) ?: return@awaitEachGesture
+                if (!allowed(item) || rows.size<2) return@awaitEachGesture
+                down.consume()
+                destination=entry.index
+                center=entry.offset+entry.size/2f
+                val grab=down.position.y-center
+                try {
+                    while (true) {
+                        val event=awaitPointerEvent(PointerEventPass.Initial)
+                        val point=event.changes.firstOrNull { it.id==down.id } ?: break
+                        if (point.isConsumed || event.changes.size>1) break
+                        point.consume()
+                        if (!point.pressed) {
+                            if (moving!=null && entry.index!=destination) onMove(entry.index,destination)
+                            break
+                        }
+                        if (moving==null && kotlin.math.abs(point.position.y-down.position.y)<viewConfiguration.touchSlop) continue
+                        moving=id(item)
+                        center=(point.position.y-grab).coerceIn(0f,size.height.toFloat())
+                        track()
+                    }
+                } finally { moving=null }
+            }
+        }
     }
 }

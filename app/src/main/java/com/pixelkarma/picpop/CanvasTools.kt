@@ -48,7 +48,7 @@ internal fun Swatch(value:Int,chosen:Boolean,select:(Int)->Unit) {
 }
 
 @Composable
-private fun Dimensions(width:String,height:String,update:(String,String)->Unit) {
+internal fun Dimensions(width:String,height:String,update:(String,String)->Unit) {
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         listOf("Width (px)" to width,"Height (px)" to height).forEachIndexed { i,(label,input) ->
             OutlinedTextField(input,{ raw ->
@@ -65,18 +65,46 @@ private fun Dimensions(width:String,height:String,update:(String,String)->Unit) 
 @Suppress("DEPRECATION")
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NewCanvas(e:Editor, close:()->Unit) {
+private fun SizeTabs(e:Editor,initialWidth:Int,initialHeight:Int,startExact:Boolean):Pair<Int,Int> {
     val manager=LocalContext.current.getSystemService(WindowManager::class.java)
     val screen=if(android.os.Build.VERSION.SDK_INT>=30) manager.maximumWindowMetrics.bounds.let { it.width() to it.height() }
         else android.graphics.Point().apply { manager.defaultDisplay.getRealSize(this) }.let { it.x to it.y }
-    val presets=linkedMapOf("Square" to (1080 to 1080),"Portrait" to (1080 to 1350),
-        "Story" to (1080 to 1920),"Landscape" to (1920 to 1080),"Screen" to screen,"Exact" to null)
+    val presets=e.presets+CanvasPreset("Screen",screen.first,screen.second)
+    var exact by remember { mutableStateOf(startExact) }
+    var choice by remember { mutableIntStateOf(0) }
+    var width by remember { mutableStateOf(initialWidth.toString()) }
+    var height by remember { mutableStateOf(initialHeight.toString()) }
+    var edited by remember { mutableStateOf(false) }
+    val selected=presets[choice]
+    TabRow(if(exact) 0 else 1) {
+        Tab(exact,{
+            if (!exact && !edited) {
+                width=selected.width.toString()
+                height=selected.height.toString()
+            }
+            exact=true
+        },text={Text("Exact")})
+        Tab(!exact,{exact=false},text={Text("Preset")})
+    }
+    if(exact) {
+        Dimensions(width,height) { a,b -> width=a; height=b; edited=true }
+        return (width.toIntOrNull() ?: 0) to (height.toIntOrNull() ?: 0)
+    }
+    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        presets.forEachIndexed { i,preset ->
+            FilterChip(choice==i,{choice=i},{Text(preset.title)})
+        }
+    }
+    if(!validSize(selected.width,selected.height))
+        Text("Exceeds 16 MP or 8,192 px per side. Choose Exact to adjust.",color=MaterialTheme.colorScheme.error)
+    if(startExact) Text("${selected.width} × ${selected.height} px")
+    return selected.width to selected.height
+}
+
+@Composable
+internal fun NewCanvas(e:Editor, close:()->Unit) {
     var projectName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    var choice by remember { mutableStateOf("Square") }
-    var width by remember { mutableStateOf("1080") }
-    var height by remember { mutableStateOf("1080") }
     var color by remember { mutableIntStateOf(-1) }
-    val (w,h)=presets[choice] ?: ((width.toIntOrNull() ?: 0) to (height.toIntOrNull() ?: 0))
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding().widthIn(max=640.dp).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -86,15 +114,8 @@ internal fun NewCanvas(e:Editor, close:()->Unit) {
             }
             OutlinedTextField(projectName,{projectName=it.take(100)},Modifier.fillMaxWidth(),
                 label={Text("Project name")},placeholder={Text("Optional")},singleLine=true)
-            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                presets.keys.forEach { name ->
-                    FilterChip(choice==name,{
-                        if (name=="Exact" && choice!="Exact") { width=w.toString(); height=h.toString() }
-                        choice=name
-                    },{Text(name)})
-                }
-            }
-            if (choice=="Exact") Dimensions(width,height) { a,b -> width=a; height=b }
+            val first=e.presets.first()
+            val (w,h)=SizeTabs(e,first.width,first.height,startExact=false)
             if (w>0 && h>0) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     val ink=LocalContentColor.current
@@ -107,8 +128,6 @@ internal fun NewCanvas(e:Editor, close:()->Unit) {
                     }
                     Text("$w × $h px",color=ink)
                 }
-                if (choice!="Exact" && !validSize(w,h))
-                    Text("Exceeds 16 MP or 8,192 px per side. Choose Exact to adjust.",color=MaterialTheme.colorScheme.error)
             }
             ColorWell("Background",color,Modifier.fillMaxWidth()) {color=it}
             Button({e.start(Document(w,h,color),projectName); close()},Modifier.fillMaxWidth(),
@@ -140,14 +159,13 @@ internal fun CanvasPanel(e:Editor, previews:EffectPreviews,close:()->Unit) {
     }
     when(tool) {
         "Exact" -> {
-            var width by remember { mutableStateOf(doc.width.toString()) }
-            var height by remember { mutableStateOf(doc.height.toString()) }
             var anchor by remember { mutableIntStateOf(4) }
-            val w=width.toIntOrNull() ?: 0
-            val h=height.toIntOrNull() ?: 0
+            var target by remember { mutableStateOf(doc.width to doc.height) }
+            val (w,h)=target
             AlertDialog({tool=""},title={Text("Resize canvas")},text={
                 Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Dimensions(width,height) { a,b -> width=a; height=b }
+                    val size=SizeTabs(e,doc.width,doc.height,startExact=true)
+                    SideEffect { target=size }
                     Text("Keep this point fixed")
                     repeat(3) { row ->
                         Row(Modifier.align(Alignment.CenterHorizontally)) {
@@ -242,6 +260,7 @@ private fun VisualResize(doc:Document,e:Editor,previews:EffectPreviews,cancel:()
                 }) {
                     val pos=origin+bounds.topLeft*fit
                     val extent=androidx.compose.ui.geometry.Size(bounds.width*fit,bounds.height*fit)
+                    if (doc.background ushr 24 < 255 && e.transparencyGrid) canvasGrid(pos,extent)
                     drawContext.canvas.nativeCanvas.apply {
                         save()
                         translate(pos.x,pos.y)
@@ -269,3 +288,25 @@ private fun VisualResize(doc:Document,e:Editor,previews:EffectPreviews,cancel:()
 
 private fun Document.resizePreview(w:Int,h:Int,left:Float,top:Float)=copy(width=w,height=h,
     layers=layers.map { it.copy(x=it.x-left,y=it.y-top) })
+
+// Limit work to visible tiles, even when the canvas is magnified.
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.canvasGrid(origin:Offset,extent:androidx.compose.ui.geometry.Size) {
+    val step=10.dp.toPx()
+    val left=max(0f,origin.x)
+    val top=max(0f,origin.y)
+    val right=min(size.width,origin.x+extent.width)
+    val bottom=min(size.height,origin.y+extent.height)
+    if (right<=left || bottom<=top) return
+    val c=drawContext.canvas
+    c.save()
+    c.clipRect(left,top,right,bottom)
+    drawRect(Color(0xFFE3E5E9))
+    val firstX=((left-origin.x)/step).toInt()
+    val lastX=ceil((right-origin.x)/step).toInt()
+    for(y in ((top-origin.y)/step).toInt() until ceil((bottom-origin.y)/step).toInt()) {
+        for(x in (firstX+(firstX+y)%2) until lastX step 2) {
+            drawRect(Color(0xFF979CA5),origin+Offset(x*step,y*step),androidx.compose.ui.geometry.Size(step,step))
+        }
+    }
+    c.restore()
+}

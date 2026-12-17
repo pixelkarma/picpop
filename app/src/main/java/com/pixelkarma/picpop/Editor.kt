@@ -14,6 +14,19 @@ import java.util.UUID
 
 class Editor(private val app: Application): AndroidViewModel(app) {
     private val prefs=app.getSharedPreferences("editor",0)
+    internal var presets by mutableStateOf(readPresets(prefs.getString("canvasPresets",null)))
+        private set
+    internal fun savePresets(next:List<CanvasPreset>) {
+        require(validPresets(next))
+        presets=next
+        prefs.edit().putString("canvasPresets",encodePresets(next)).apply()
+    }
+    internal var transparencyGrid by mutableStateOf(prefs.getBoolean("transparencyGrid",false))
+        private set
+    internal fun setGridVisible(enabled:Boolean) {
+        transparencyGrid=enabled
+        prefs.edit().putBoolean("transparencyGrid",enabled).apply()
+    }
     internal var rotationSnapping by mutableStateOf(prefs.getBoolean("rotationSnapping",true))
         private set
     internal fun toggleRotationSnapping() {

@@ -292,6 +292,8 @@ private fun Workspace(e: Editor, previews: EffectPreviews, modifier: Modifier, p
     val doc = e.doc
     val accent = MaterialTheme.colorScheme.primary.toArgb()
     val workspace = MaterialTheme.colorScheme.surfaceVariant
+    val edge=MaterialTheme.colorScheme.onSurface.copy(alpha=.68f)
+    val showGrid=e.transparencyGrid
     var handles by remember { mutableStateOf(HandleMode.Scale) }
     LaunchedEffect(e.selected,e.positioning,e.layer?.locked) { handles=HandleMode.Scale }
     var viewScale by remember(e.id,doc.width,doc.height) { mutableFloatStateOf(1f) }
@@ -460,6 +462,13 @@ private fun Workspace(e: Editor, previews: EffectPreviews, modifier: Modifier, p
             }
         }
         Canvas(Modifier.fillMaxSize().then(gestures)) {
+            if (doc.background ushr 24 < 255) {
+                val extent=androidx.compose.ui.geometry.Size(doc.width*zoom,doc.height*zoom)
+                if (showGrid) canvasGrid(origin,extent)
+                drawRect(edge,origin-Offset(.5f,.5f),
+                    androidx.compose.ui.geometry.Size(extent.width+1f,extent.height+1f),
+                    style=androidx.compose.ui.graphics.drawscope.Stroke(1f))
+            }
             val native = drawContext.canvas.nativeCanvas
             native.save()
             native.translate(origin.x,origin.y)

@@ -4,6 +4,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DocumentTest {
+    @Test fun presetsPersistOrderAndDimensions() {
+        val custom=CanvasPreset("Photo 4 × 6",1200,1800)
+        val rows=readPresets(null)+custom
+        val ordered=rows.movePreset(rows.lastIndex,0)
+        assertEquals(custom,ordered.first())
+        assertEquals(ordered,readPresets(encodePresets(ordered)))
+        assertEquals(rows,ordered.movePreset(0,ordered.lastIndex))
+    }
+
+    @Test fun presetsRequireOneValidUniqueSize() {
+        val one=CanvasPreset("Post",800,600)
+        assertTrue(validPresets(listOf(one)))
+        assertFalse(validPresets(emptyList()))
+        assertFalse(validPresets(listOf(one,one.copy(title="post"))))
+        assertFalse(validPresets(listOf(one.copy(width=0))))
+        assertFalse(validPresets(listOf(one.copy(width=8192,height=8192))))
+        assertTrue(readPresets("").isNotEmpty())
+        assertEquals(readPresets(null),readPresets("0 99 invalid"))
+    }
+
     @Test fun releaseTagsCompareNumericComponents() {
         assertTrue(isNewerRelease("v0.30","0.9"))
         assertTrue(isNewerRelease("v0.30.1","0.30"))

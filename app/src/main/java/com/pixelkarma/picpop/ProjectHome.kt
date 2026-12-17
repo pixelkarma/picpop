@@ -62,17 +62,22 @@ internal fun PicPopTitle() {
         })
     if (splash) Dialog(onDismissRequest={splash=false},
         properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
-        Image(painterResource(R.drawable.picpop_splash),"PicPop",
-            modifier=Modifier.fillMaxSize().pointerInput(Unit) {
+        Image(painterResource(R.drawable.picpop_icon),"PicPop",
+            modifier=Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
                 awaitPointerEventScope { awaitFirstDown(requireUnconsumed=false).consume() }
                 splash=false
-            },contentScale=ContentScale.Crop)
+            },contentScale=ContentScale.FillWidth)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsPage(e:Editor,close:()->Unit) {
+    var editingPresets by rememberSaveable { mutableStateOf(false) }
+    if (editingPresets) {
+        PresetSettings(e) { editingPresets=false }
+        return
+    }
     var draft by remember { mutableStateOf<Tint?>(null) }
     var fontsOpen by remember { mutableStateOf(false) }
     val fontBytes by produceState(0L,fontsOpen) {
@@ -89,6 +94,12 @@ internal fun SettingsPage(e:Editor,close:()->Unit) {
             ListItem(headlineContent={ Text("Interface tint") },supportingContent={ Text(e.tint.name) },
                 trailingContent={Box(Modifier.size(32.dp).background(e.tint.light,MaterialTheme.shapes.extraSmall))},
                 modifier=Modifier.clickable { draft=e.tint })
+            ListItem(headlineContent={Text("New project")},
+                supportingContent={Text("Default size · ${e.presets.first().title}")},
+                trailingContent={Text("Presets")},modifier=Modifier.clickable { editingPresets=true })
+            ListItem(headlineContent={Text("Transparency checkerboard")},
+                trailingContent={Switch(checked=e.transparencyGrid,onCheckedChange=null)},
+                modifier=Modifier.toggleable(e.transparencyGrid,role=Role.Switch,onValueChange=e::setGridVisible))
             ListItem(headlineContent={Text("Rotation snapping")},
                 supportingContent={Text("Snap within 2° of every 45°")},
                 trailingContent={Switch(checked=e.rotationSnapping,onCheckedChange=null)},

@@ -1,0 +1,17 @@
+# PicPop
+
+A layered photo and design editor for Android 10 and up by **pixelkarma**. Start with a blank canvas or photo, then add text, shapes, image masks, patterns and effects.
+
+[Download the latest APK](https://github.com/pixelkarma/picpop/releases/latest) · [License](LICENSE.md)
+
+## Build
+
+Use JDK 17 and Android SDK 35 with Build Tools 35.0.0. Run `./gradlew :app:assembleDebug` or open the project in Android Studio.
+
+## Publish a release
+
+Install GitHub CLI and run `gh auth login` once. Set `JAVA_HOME` and `ANDROID_HOME` if needed. Commit your changes on `main`, increasing `versionName` and `versionCode` in `app/build.gradle.kts` for each new version.
+
+Run `./deploy.sh --dry-run` to preview the version and destination. Run `./deploy.sh` to test, build, sign, push main and publish the APK with generated notes under a tag such as `v0.29`.
+
+**Back up `~/.android/picpop-release/` securely after the first release.** It contains the private key and password needed to sign updates. Keep both out of Git.

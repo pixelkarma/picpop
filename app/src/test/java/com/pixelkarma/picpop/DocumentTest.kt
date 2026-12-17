@@ -248,12 +248,13 @@ class DocumentTest {
         assertEquals(target,target.withProjectPhoto(photo))
     }
 
+    // Metadata-free 10 x 10 red/green images. Android's test compiler excludes java.desktop.
+    private val png=java.util.Base64.getDecoder().decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAFklEQVQY02P8z4ACGFH5TAx4wUiVBgBmPAITTE1irQAAAABJRU5ErkJggg==")
+    private val jpeg=java.util.Base64.getDecoder().decode(
+        "/9j/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAAKAAoDAREAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAAB//EABoQAAICAwAAAAAAAAAAAAAAAAADBAc2dbP/xAAWAQEBAQAAAAAAAAAAAAAAAAAHCQj/xAAgEQABAgUFAAAAAAAAAAAAAAAAAgQBAwYJNDdydLG0/9oADAMBAAIRAxEAPwA+oPMJmsZ1UZjq7CRvh0oabgumbHnyvO6HwOyPIB0HmEzWM6qESrsJG+HSiw1wXTNjz5XndD4HZHk//9k=")
+
     @Test fun svgIncludesClippedPhotosTiledPatternsAndVectorGradients() {
-        val png=java.io.ByteArrayOutputStream().also { out ->
-            val image=java.awt.image.BufferedImage(10,10,java.awt.image.BufferedImage.TYPE_INT_ARGB)
-            for (y in 0..9) for (x in 0..9) image.setRGB(x,y,if (x<5) 0xffff0000.toInt() else 0xff00ff00.toInt())
-            javax.imageio.ImageIO.write(image,"png",out)
-        }.toByteArray()
         val bytes=java.io.ByteArrayOutputStream()
         val svg=SvgWriter(bytes)
         svg.begin(Document(300,100,0),true)
@@ -515,14 +516,10 @@ class DocumentTest {
         } finally { f.delete() }
     }
 
-    @Test fun pngAndJpegStripTagsAndDecodeToIdenticalPixels() {
-        val img=java.awt.image.BufferedImage(16,16,java.awt.image.BufferedImage.TYPE_INT_RGB)
-        img.setRGB(4,4,0x33bb99)
-        for (format in listOf("png","jpeg")) {
-            val out=java.io.ByteArrayOutputStream()
-            assertTrue(javax.imageio.ImageIO.write(img,format,out))
-            val original=out.toByteArray()
-            val marker=if (format=="jpeg") byteArrayOf(-1,-31,0,8)+"Exif!!".toByteArray()+
+    @Test fun pngAndJpegStripTagsAndPreserveEncodedImageBytes() {
+        for ((format,original) in listOf("png" to png,"jpeg" to jpeg)) {
+            val marker=if (format=="jpeg") byteArrayOf(-1,-32,0,7)+"JFIF\u0000".toByteArray()+
+                byteArrayOf(-1,-31,0,8)+"Exif!!".toByteArray()+
                 byteArrayOf(-1,-2,0,8)+"secret".toByteArray()
                 else byteArrayOf(0,0,0,6)+"tEXtsecret".toByteArray()+ByteArray(4)
             val at=if(format=="jpeg") 2 else 33
@@ -530,9 +527,7 @@ class DocumentTest {
             val result=clean(tagged)
             val bytes=result.toString(Charsets.ISO_8859_1)
             for(tag in listOf("secret","tEXt","Exif","JFIF")) assertFalse(bytes.contains(tag))
-            val before=javax.imageio.ImageIO.read(original.inputStream())
-            val after=javax.imageio.ImageIO.read(result.inputStream())
-            assertArrayEquals(before.getRGB(0,0,16,16,null,0,16),after.getRGB(0,0,16,16,null,0,16))
+            assertArrayEquals(original,result)
         }
     }
 

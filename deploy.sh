@@ -48,6 +48,7 @@ unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
 
 # Create the signing identity once, outside the checkout. Never replace a missing key silently.
 keys="$HOME/.android/picpop-release"
+if [[ -d "$PWD/.picpop-release" ]]; then keys="$PWD/.picpop-release"; fi
 store="$keys/picpop.p12"
 pass="$keys/password"
 if [[ ! -d $keys ]]; then

@@ -6,3 +6,6 @@ build/
 local.properties
 *.iml
 .DS_Store
+
+# Local Android release signing credentials
+/.picpop-release/

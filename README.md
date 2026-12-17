@@ -14,4 +14,4 @@ Install GitHub CLI and run `gh auth login` once. Set `JAVA_HOME` and `ANDROID_HO
 
 Run `./deploy.sh --dry-run` to preview the version and destination. Run `./deploy.sh` to test, build, sign, push main and publish the APK with generated notes under a tag such as `v0.29`.
 
-**Back up `~/.android/picpop-release/` securely after the first release.** It contains the private key and password needed to sign updates. Keep both out of Git.
+**Back up your signing directory securely.** The script uses `.picpop-release/` if present in the checkout, otherwise `~/.android/picpop-release/`. It contains the private key and password needed to sign updates. Keep both out of Git.

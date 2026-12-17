@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DocumentTest {
+    @Test fun releaseTagsCompareNumericComponents() {
+        assertTrue(isNewerRelease("v0.30","0.9"))
+        assertTrue(isNewerRelease("v0.30.1","0.30"))
+        assertTrue(isNewerRelease("1.0","0.99"))
+        assertFalse(isNewerRelease("v0.29","0.30"))
+        assertFalse(isNewerRelease("v0.30.0","0.30"))
+        assertFalse(isNewerRelease("v0.30","0.30"))
+        assertTrue(runCatching { isNewerRelease("latest","0.30") }.isFailure)
+    }
+
     @Test fun svgReaderKeepsGroupStyleAndSkipsHiddenGeometry() {
         val source="""<svg xmlns="http://www.w3.org/2000/svg">
             <defs><path d="M0 0"/></defs><rect display="none"/>

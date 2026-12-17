@@ -85,7 +85,7 @@ internal fun SettingsPage(e:Editor,close:()->Unit) {
             IconButton(close) { Icon(Icons.AutoMirrored.Filled.ArrowBack,"Home") }
         })
     }) { padding ->
-        Column(Modifier.padding(padding)) {
+        Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
             ListItem(headlineContent={ Text("Interface tint") },supportingContent={ Text(e.tint.name) },
                 trailingContent={Box(Modifier.size(32.dp).background(e.tint.light,MaterialTheme.shapes.extraSmall))},
                 modifier=Modifier.clickable { draft=e.tint })
@@ -96,6 +96,7 @@ internal fun SettingsPage(e:Editor,close:()->Unit) {
             ListItem(headlineContent={Text("Fonts")},
                 trailingContent={Text("%.2f MB".format(fontBytes/1_000_000.0))},
                 modifier=Modifier.clickable {fontsOpen=true})
+            VersionSettings()
         }
     }
     draft?.let { current ->

@@ -11,8 +11,8 @@ android {
         applicationId = "com.pixelkarma.picpop"
         minSdk = 29
         targetSdk = 35
-        versionCode = 29
-        versionName = "0.29"
+        versionCode = 30
+        versionName = "0.30"
     }
     buildFeatures { compose = true }
     compileOptions {

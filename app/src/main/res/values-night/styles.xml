@@ -1,0 +1,4 @@
+<resources>
+    <color name="picpop_accent">@color/picpop_tint</color>
+    <style name="PicPopBase" parent="@android:style/Theme.Material.NoActionBar" />
+</resources>

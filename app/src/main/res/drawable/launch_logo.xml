@@ -1,0 +1,5 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/picpop_blue" />
+    <item android:drawable="@drawable/picpop_icon" android:gravity="center"
+        android:width="192dp" android:height="192dp" />
+</layer-list>

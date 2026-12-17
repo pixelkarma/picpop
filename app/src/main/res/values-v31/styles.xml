@@ -1,0 +1,7 @@
+<resources>
+    <style name="PicPopSplash" parent="PicPopWindow">
+        <item name="android:windowSplashScreenBackground">@color/picpop_blue</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    </style>
+    <style name="Theme.PicPop" parent="PicPopSplash" />
+</resources>

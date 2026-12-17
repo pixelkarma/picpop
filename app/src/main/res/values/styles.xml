@@ -1,0 +1,11 @@
+<resources>
+    <color name="picpop_blue">#3B82F6</color>
+    <color name="picpop_tint">#9DC1FB</color>
+    <color name="picpop_accent">#2563B8</color>
+    <style name="PicPopBase" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <style name="PicPopWindow" parent="PicPopBase">
+        <item name="android:colorAccent">@color/picpop_accent</item>
+        <item name="android:windowBackground">@drawable/launch_logo</item>
+    </style>
+    <style name="Theme.PicPop" parent="PicPopWindow" />
+</resources>

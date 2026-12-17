@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.PicPop" parent="PicPopSplash">
+        <item name="android:windowSplashScreenBehavior">icon_preferred</item>
+    </style>
+</resources>
